@@ -1,6 +1,6 @@
 /******************************************************************************
  *
- *  Copyright 2023 NXP
+ *  Copyright 2023,2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -137,6 +137,13 @@ typedef enum {
   LAST_STATE
 } system_state_t;
 
+static const char* g_system_state_names[] = {"INIT_STATE",
+                                             "DISCOVERED_STATE",
+                                             "MODE_SET_ENABLED_STATE",
+                                             "CORE_CONN_CREATED_STATE",
+                                             "CORE_CONN_CLOSED_STATE",
+                                             "LAST_STATE"};
+
 /**
  * @brief    defines the possible API's and events of TDA
  *
@@ -206,7 +213,12 @@ typedef struct tda_control {
   /* Holds current channel number of the opened TDA */
   int8_t curr_channel_num;
   /* Ensure to wait for API response and fills in the client API data buffer */
-  sem_t sync_tda_write;
+  sem_t discover_lck;
+  sem_t mode_set_en_lck;
+  sem_t open_ch_lck;
+  sem_t transceive_lck;
+  sem_t mode_set_dis_lck;
+  sem_t close_ch_lck;
   /* Holds details about the tda_id and mode set request command */
   mode_set_control_t mode_set_ctrl;
   /* Holds latest client API status */
@@ -216,7 +228,11 @@ typedef struct tda_control {
   /* Holds command and response APDU buffer and length */
   transceive_buffer_t trans_buf;
   /* Ensures mutual exclusion for all client API */
+  pthread_mutex_t api_lck;
+  /* Ensures mutual exclusion for all controller cmd */
   pthread_mutex_t snd_lck;
+  /* Ensures mutual exclusion for all controller rsp/ntf */
+  pthread_mutex_t rcv_lck;
 } tda_control_t;
 
 #ifdef __cplusplus
