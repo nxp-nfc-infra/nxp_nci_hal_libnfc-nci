@@ -1,6 +1,6 @@
 /******************************************************************************
  *
- *  Copyright 2023 NXP
+ *  Copyright 2023, 2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -133,12 +133,35 @@ static void* ct_init(void* x) {
 *******************************************************************************/
 static void* ct_deinit(void* x) {
   (void)x;
-  LOG(INFO) << StringPrintf("%s Enter", __func__);
+  LOG(INFO) << StringPrintf("%s Enter closing the CT TDA function pointers",
+                            __func__);
+  fp_process_tda_rsp_ntf = NULL;
+  fp_is_ct_data_rsp = NULL;
+  fp_transceive = NULL;
+  fp_is_ct_send_app_data = NULL;
+  fp_is_ct_data_credit_received = NULL;
+  fp_ct_process_nfc_mode_rsp = NULL;
+  fp_ct_discover_tda = NULL;
+  fp_ct_close = NULL;
+  fp_ct_open = NULL;
+  fp_ct_init_ext = NULL;
   if (fp_ct_de_init_ext != NULL) {
+    LOG(INFO) << StringPrintf("%s Enter de-init CT TDA", __func__);
     NFC_STATUS status = fp_ct_de_init_ext();
     if (status != NFC_STATUS_SUCCESS) {
       LOG(INFO) << StringPrintf("%s Failed", __func__);
     }
+    fp_ct_de_init_ext = NULL;
+  }
+  if (p_nfc_ct_one_bin_handle != NULL) {
+    LOG(DEBUG) << StringPrintf("%s: Closing the CT TDA handle!!", __func__);
+    int32_t status = dlclose(p_nfc_ct_one_bin_handle);
+    dlerror(); /* Clear any existing error */
+    if (status != 0) {
+      LOG(ERROR) << StringPrintf(
+          "%s: Failed to close Closing the CT TDA handle!!", __func__);
+    }
+    p_nfc_ct_one_bin_handle = NULL;
   }
   return NULL;
 }
