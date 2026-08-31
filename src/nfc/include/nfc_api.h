@@ -18,7 +18,7 @@
 /******************************************************************************
 
  *
- *  Copyright 2022-2025 NXP
+ *  Copyright 2022-2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -61,7 +61,7 @@
 #define NXP_EN_PN7223 0
 #define NXP_ANDROID_VER (15U)         /* NXP android version */
 #define NFC_NXP_MW_VERSION_MAJ (0x03) /* MW Major Version */
-#define NFC_NXP_MW_VERSION_MIN (0x01) /* MW Minor Version */
+#define NFC_NXP_MW_VERSION_MIN (0x02) /* MW Minor Version */
 #define NFC_NXP_MW_RC_VERSION (0x00)  /* MW RC Version */
 #endif
 
