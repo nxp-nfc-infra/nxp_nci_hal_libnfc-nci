@@ -19,7 +19,7 @@
 /******************************************************************************
 
  *
- *  Copyright 2022-2023 NXP
+ *  Copyright 2022-2023, 2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -802,6 +802,9 @@ typedef struct {
   NFC_HDR* p_retry_cmd;          /* buffer to store cmd sent last    */
 
   uint8_t info_flags;            /* information flags                */
+#if (NXP_EXTNS == TRUE)
+  uint8_t res_flag;
+#endif
   uint8_t uid[I93_UID_BYTE_LEN]; /* UID of currently activated       */
   uint8_t dsfid;                 /* DSFID if I93_INFO_FLAG_DSFID     */
   uint8_t afi;                   /* AFI if I93_INFO_FLAG_AFI         */

@@ -19,7 +19,7 @@
  *
  *  The original Work has been changed by NXP
  *
- *  Copyright 2023-2025 NXP
+ *  Copyright 2023-2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -397,6 +397,9 @@ typedef struct {
 typedef struct {
   uint8_t uid[I93_UID_BYTE_LEN]; /* UID[0]:MSB, ... UID[7]:LSB */
   uint8_t info_flags;   /* information flags                            */
+#if (NXP_EXTNS == TRUE)
+  uint8_t res_flag; /* Response flag                                 */
+#endif
   uint8_t dsfid;        /* DSFID if I93_INFO_FLAG_DSFID                 */
   uint8_t afi;          /* AFI if I93_INFO_FLAG_AFI                     */
   uint16_t num_block;   /* number of blocks if I93_INFO_FLAG_MEM_SIZE   */

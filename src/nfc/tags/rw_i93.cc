@@ -19,7 +19,7 @@
  *
  *  The original Work has been changed by NXP
  *
- *  Copyright 2023,2025 NXP
+ *  Copyright 2023,2025-2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -714,6 +714,51 @@ bool rw_i93_send_to_lower(NFC_HDR* p_msg) {
 
   return true;
 }
+
+#if (NXP_EXTNS == TRUE)
+/*******************************************************************************
+**
+** Function         rw_i93_send_cmd_hid_presence
+**
+** Description      Send the fixed HID presence check command 0C 00 73 33 to
+**                  the tag. Used instead of Inventory / Read Single Block when
+**                  RES_FLAGS of the activation is 0xFF (HID tag).
+**
+** Returns          tNFC_STATUS
+**
+*******************************************************************************/
+static tNFC_STATUS rw_i93_send_cmd_hid_presence(void) {
+  static const uint8_t hid_presence_cmd[] = {0x0C, 0x00, 0x73, 0x33};
+  NFC_HDR* p_cmd = NULL;
+  uint8_t* p = NULL;
+
+  LOG(VERBOSE) << __func__;
+
+  p_cmd = (NFC_HDR*)GKI_getpoolbuf(NFC_RW_POOL_ID);
+  if (p_cmd == NULL) {
+    LOG(ERROR) << StringPrintf("Cannot allocate buffer");
+    return NFC_STATUS_NO_BUFFERS;
+  }
+
+  p_cmd->offset = NCI_MSG_OFFSET_SIZE + NCI_DATA_HDR_SIZE;
+  p_cmd->len = sizeof(hid_presence_cmd);
+  p = (uint8_t*)(p_cmd + 1) + p_cmd->offset;
+  if (p == NULL) {
+    LOG(ERROR) << "Payload pointer is NULL";
+    GKI_freebuf(p_cmd);
+    return NFC_STATUS_FAILED;
+  }
+  memcpy(p, hid_presence_cmd, sizeof(hid_presence_cmd));
+
+  rw_cb.tcb.i93.sent_cmd = hid_presence_cmd[1];
+
+  if (rw_i93_send_to_lower(p_cmd)) {
+    return NFC_STATUS_OK;
+  }
+  GKI_freebuf(p_cmd);
+  return NFC_STATUS_FAILED;
+}
+#endif
 
 /*******************************************************************************
 **
@@ -4034,6 +4079,12 @@ tNFC_STATUS RW_I93DetectNDef(void) {
     /* clear all flags */
     rw_cb.tcb.i93.intl_flags = 0;
   } else {
+#if (NXP_EXTNS == TRUE)
+    /*For HID Tag dsfid is not zero*/
+    if (rw_cb.tcb.i93.res_flag == 0xFF) {
+      return NFC_STATUS_FAILED;
+    }
+#endif
     /* read CC in the first block */
     status = rw_i93_send_cmd_read_single_block(0x0000, false);
     sub_state = RW_I93_SUBSTATE_WAIT_CC;
@@ -4307,7 +4358,14 @@ tNFC_STATUS RW_I93PresenceCheck(void) {
     return NFC_STATUS_BUSY;
   } else {
     rw_cb.tcb.i93.in_pres_check = true;
+#if (NXP_EXTNS == TRUE)
+    if (rw_cb.tcb.i93.res_flag == 0xFF) {
+      /* HID tag: presence check with fixed command 0C 00 73 33 */
+      status = rw_i93_send_cmd_hid_presence();
+    } else if (rw_cb.tcb.i93.i93_t5t_mode == RW_I93_GET_SYS_INFO_MEM_INFO) {
+#else
     if (rw_cb.tcb.i93.i93_t5t_mode == RW_I93_GET_SYS_INFO_MEM_INFO) {
+#endif
       /* The support of AFI by the VICC is optional, so do not include AFI */
       status = rw_i93_send_cmd_inventory(rw_cb.tcb.i93.uid, false, 0x00);
     } else {

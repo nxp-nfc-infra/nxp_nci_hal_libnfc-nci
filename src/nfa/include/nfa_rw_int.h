@@ -19,7 +19,7 @@
 /******************************************************************************
 
  *
- *  Copyright 2022 NXP
+ *  Copyright 2022, 2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -341,6 +341,9 @@ typedef struct {
 
   /* ISO 15693 tag memory information */
   uint16_t i93_afi_location;
+#if (NXP_EXTNS == TRUE)
+  uint8_t i93_res_flag;
+#endif
   uint8_t i93_dsfid;
   uint8_t i93_block_size;
   uint16_t i93_num_block;

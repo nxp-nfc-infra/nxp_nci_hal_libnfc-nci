@@ -19,7 +19,7 @@
 /******************************************************************************
 
  *
- *  Copyright 2022-2023 NXP
+ *  Copyright 2022-2023, 2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -2761,6 +2761,10 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
 
     /* store DSFID and UID from activation NTF */
     nfa_rw_cb.i93_dsfid = p_activate_params->rf_tech_param.param.pi93.dsfid;
+#if (NXP_EXTNS == TRUE)
+    /* store Res Flag from activation NTF */
+    nfa_rw_cb.i93_res_flag = p_activate_params->rf_tech_param.param.pi93.flag;
+#endif
 
     p = nfa_rw_cb.i93_uid;
     ARRAY8_TO_STREAM(p, p_activate_params->rf_tech_param.param.pi93.uid);
@@ -2824,6 +2828,9 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
         activate_notify = true;
 
         tag_params.i93.info_flags = I93_INFO_FLAG_DSFID;
+#if (NXP_EXTNS == TRUE)
+        tag_params.i93.res_flag = nfa_rw_cb.i93_res_flag;
+#endif
         tag_params.i93.dsfid = nfa_rw_cb.i93_dsfid;
         tag_params.i93.block_size = 0;
         tag_params.i93.num_block = 0;
