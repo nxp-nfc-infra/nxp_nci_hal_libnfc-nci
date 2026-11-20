@@ -1402,6 +1402,9 @@ static void nfa_rw_handle_i93_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
         memset(&i93_params, 0x00, sizeof(i93_params));
         memcpy(i93_params.i93.uid, nfa_rw_cb.i93_uid, I93_UID_BYTE_LEN);
+#if (NXP_EXTNS == TRUE)
+        i93_params.i93.res_flag = nfa_rw_cb.i93_res_flag;
+#endif
 
         nfa_dm_notify_activation_status(NFA_STATUS_OK, &i93_params);
       } else {
@@ -2805,9 +2808,16 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
       /* All of ICODE supports Get System Information Command */
       /* Tag-it HF-I Plus Chip/Inlay supports Get System Information Command */
       /* just try for others */
-
+#if (NXP_EXTNS == TRUE)
+      /* HID tag (RES_FLAG 0xFF) does not answer Get System Information: skip it
+       * so activation is notified immediately with res_flag filled in. */
+      if ((nfa_rw_cb.i93_res_flag != 0xFF) &&
+          RW_I93CheckLegacyProduct(nfa_rw_cb.i93_uid[1],
+                                   nfa_rw_cb.i93_uid[2])) {
+#else
       if (RW_I93CheckLegacyProduct(nfa_rw_cb.i93_uid[1],
                                    nfa_rw_cb.i93_uid[2])) {
+#endif
         if (RW_I93GetSysInfo(nfa_rw_cb.i93_uid) != NFC_STATUS_OK) {
           /* notify activation without AFI/MEM size/IC-Ref */
           nfa_rw_cb.flags &= ~NFA_RW_FL_ACTIVATION_NTF_PENDING;
