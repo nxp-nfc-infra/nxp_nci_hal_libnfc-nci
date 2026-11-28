@@ -34,7 +34,16 @@ using android::base::StringPrintf;
 static void nfa_tda_sys_enable(void);
 static void nfa_tda_sys_disable(void);
 static void initialize_ct_lib();
+static pthread_t sCtInitThread;
+static bool sCtInitThreadValid = false;
+static pthread_t sCtDeinitThread;
+static bool sCtDeinitThreadValid = false;
 
+/* Guards the lifetime of nfc_tda.so. Callers that jump into the library from
+ * the NCI thread (nfc_ncif.cc) hold it for reading; ct_deinit() holds it for
+ * writing while it clears the function pointers, runs ct_de_init_ext() (which
+ * destroys the library mutexes) and dlclose()s the library. */
+pthread_rwlock_t g_ct_lib_lock = PTHREAD_RWLOCK_INITIALIZER;
 void* p_nfc_ct_one_bin_handle = NULL;
 fp_ct_init_ext_t fp_ct_init_ext = NULL;
 fp_ct_de_init_ext_t fp_ct_de_init_ext = NULL;
@@ -110,6 +119,7 @@ static std::string nfa_tda_evt_2_str(uint16_t event) {
 ** Returns          None
 **
 *******************************************************************************/
+
 static void* ct_init(void* x) {
   (void)x;
   LOG(INFO) << StringPrintf("%s Enter", __func__);
@@ -133,8 +143,18 @@ static void* ct_init(void* x) {
 *******************************************************************************/
 static void* ct_deinit(void* x) {
   (void)x;
+  /* Wait for ct_init thread to leave nfc_tda.so before touching/unloading it.
+   * Otherwise dlclose() unmaps code still being executed by that thread and
+   * it crashes with SIGSEGV (pc == fault addr) when it returns. */
+  if (sCtInitThreadValid) {
+    pthread_join(sCtInitThread, NULL);
+    sCtInitThreadValid = false;
+  }
   LOG(INFO) << StringPrintf("%s Enter closing the CT TDA function pointers",
                             __func__);
+  /* Wait for any NCI thread still executing inside the library to return and
+   * block new entries until the library is fully unloaded. */
+  pthread_rwlock_wrlock(&g_ct_lib_lock);
   fp_process_tda_rsp_ntf = NULL;
   fp_is_ct_data_rsp = NULL;
   fp_transceive = NULL;
@@ -163,6 +183,7 @@ static void* ct_deinit(void* x) {
     }
     p_nfc_ct_one_bin_handle = NULL;
   }
+  pthread_rwlock_unlock(&g_ct_lib_lock);
   return NULL;
 }
 /*******************************************************************************
@@ -176,9 +197,17 @@ static void* ct_deinit(void* x) {
 *******************************************************************************/
 void nfa_tda_sys_enable(void) {
   LOG(INFO) << StringPrintf("%s", __func__);
+  /* Make sure a previous deinit has fully finished (dlclose done) */
+  if (sCtDeinitThreadValid) {
+    pthread_join(sCtDeinitThread, NULL);
+    sCtDeinitThreadValid = false;
+  }
+  pthread_rwlock_wrlock(&g_ct_lib_lock);
   initialize_ct_lib();
-  pthread_t thread_id;
-  pthread_create(&thread_id, NULL, ct_init, NULL);
+  pthread_rwlock_unlock(&g_ct_lib_lock);
+  if (pthread_create(&sCtInitThread, NULL, ct_init, NULL) == 0) {
+    sCtInitThreadValid = true;
+  }
 }
 
 /*******************************************************************************
@@ -291,7 +320,8 @@ void nfa_tda_sys_disable(void) {
   nfa_sys_deregister(NFA_ID_TDA);
 
   LOG(INFO) << StringPrintf("%s", __func__);
-  pthread_t thread_id;
-  pthread_create(&thread_id, NULL, ct_deinit, NULL);
+  if (pthread_create(&sCtDeinitThread, NULL, ct_deinit, NULL) == 0) {
+    sCtDeinitThreadValid = true;
+  }
 }
 #endif

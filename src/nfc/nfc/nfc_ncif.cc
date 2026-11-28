@@ -46,6 +46,7 @@
 #include <android-base/stringprintf.h>
 #include <fcntl.h>
 #include <log/log.h>
+#include <pthread.h>
 #include <statslog_nfc.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -79,6 +80,7 @@ extern unsigned char appl_dta_mode_flag;
 extern std::string nfc_storage_path;
 
 fp_process_tda_rsp_ntf_t fp_process_tda_rsp_ntf = NULL;
+extern pthread_rwlock_t g_ct_lib_lock;
 
 static struct timeval timer_start;
 static struct timeval timer_end;
@@ -430,9 +432,14 @@ bool nfc_ncif_process_event(NFC_HDR* p_msg) {
 
   /* Feeding the rsp/ntf to CT Lib. Lib will ignore,
      if the data is not relavent to it */
+  /* Hold the read lock so ct_deinit() cannot destroy the library mutexes or
+   * dlclose() nfc_tda.so while this thread is executing inside it. The
+   * pointer is re-checked under the lock because ct_deinit() clears it. */
+  pthread_rwlock_rdlock(&g_ct_lib_lock);
   if (fp_process_tda_rsp_ntf != NULL) {
     (void)fp_process_tda_rsp_ntf(p, p_msg->len);
   }
+  pthread_rwlock_unlock(&g_ct_lib_lock);
 
   NCI_MSG_PRS_HDR0(p, mt, pbf, gid);
   oid = ((*p) & NCI_OID_MASK);
